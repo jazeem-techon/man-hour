@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { format, eachDayOfInterval } from 'date-fns';
-import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { format, eachDayOfInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { Plus, Pencil, Trash2, ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -197,6 +197,13 @@ export function LeavesPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [deleting, setDeleting] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [month, setMonth] = useState(''); // 'yyyy-MM', empty = all
+
+  const monthRange = () => {
+    if (!month) return {};
+    const d = new Date(`${month}-01T00:00:00`);
+    return { startDate: format(startOfMonth(d), 'yyyy-MM-dd'), endDate: format(endOfMonth(d), 'yyyy-MM-dd') };
+  };
 
   useEffect(() => {
     getManHoursFormData().then(setFormData).catch(() => toast.error('Failed to load employees'));
@@ -206,7 +213,7 @@ export function LeavesPage() {
     (async () => {
       try {
         setIsLoading(true);
-        const res = await fetchManHourLogs({ leave: 'only', page, limit: LIMIT });
+        const res = await fetchManHourLogs({ leave: 'only', page, limit: LIMIT, ...monthRange() });
         setLogs(res.data || []);
         setTotal(res.total || 0);
       } catch (err) {
@@ -216,7 +223,7 @@ export function LeavesPage() {
         setIsLoading(false);
       }
     })();
-  }, [page, reloadKey]);
+  }, [page, reloadKey, month]);
 
   const reload = () => setReloadKey((k) => k + 1);
 
@@ -225,7 +232,7 @@ export function LeavesPage() {
     setIsExporting(true);
     try {
       // fetch every leave entry, not just the visible page
-      const res = await fetchManHourLogs({ leave: 'only', page: 1, limit: 100000 });
+      const res = await fetchManHourLogs({ leave: 'only', page: 1, limit: 100000, ...monthRange() });
       const rows: any[] = res.data || [];
       if (rows.length === 0) {
         toast.error('No leave to export');
@@ -268,7 +275,22 @@ export function LeavesPage() {
 
   return (
     <div className="flex h-full min-h-[420px] flex-col gap-4">
-      <div className="flex shrink-0 justify-end gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center gap-1.5">
+          <Label htmlFor="leave-month" className="text-[13px] text-ink-secondary">Month</Label>
+          <Input
+            id="leave-month"
+            type="month"
+            value={month}
+            onChange={(e) => { setMonth(e.target.value); setPage(1); }}
+            className="h-8 w-40 text-[13px]"
+          />
+          {month && (
+            <Button variant="ghost" size="sm" className="h-8 gap-1 text-[13px]" onClick={() => { setMonth(''); setPage(1); }}>
+              <X className="h-3.5 w-3.5" />Clear
+            </Button>
+          )}
+        </div>
         <Button variant="outline" onClick={handleExport} disabled={isExporting || total === 0} className="h-8 gap-1.5 text-[13px]">
           <Download className="h-4 w-4" />
           {isExporting ? 'Exporting...' : 'Export to Excel'}
